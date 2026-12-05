@@ -1,0 +1,15 @@
+# Secrets & environment
+.env
+.streamlit/secrets.toml
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
