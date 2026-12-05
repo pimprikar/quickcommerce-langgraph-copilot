@@ -13,12 +13,14 @@ Run locally:
 
 from __future__ import annotations
 
+import os
 import time
 import uuid
 
 import streamlit as st
 from langgraph.types import Command
 
+from models import secrets_error
 from qcommerce_graph import (
     AUTO_REFUND_LIMIT_INR,
     MAX_REWRITES,
@@ -133,7 +135,23 @@ with st.sidebar:
     with st.container(border=True):
         if provider == "none":
             st.error("No API key found", icon=":material/key_off:")
-            st.caption("Add `GROQ_API_KEY` or `DEEPSEEK_API_KEY` in `.streamlit/secrets.toml` or `.env`.")
+            st.caption(
+                "In Streamlit Cloud Secrets, use TOML quotes:\n"
+                '`GROQ_API_KEY = "gsk_..."`'
+            )
+            session_key = st.text_input(
+                "Or paste Groq / DeepSeek API key for this session",
+                type="password",
+                placeholder="gsk_... or sk-...",
+                key="session_api_key",
+            )
+            if session_key.strip():
+                cleaned = session_key.strip()
+                if cleaned.startswith("gsk_"):
+                    os.environ["GROQ_API_KEY"] = cleaned
+                else:
+                    os.environ["DEEPSEEK_API_KEY"] = cleaned
+                st.rerun()
         else:
             st.caption(f"Model provider: **{provider}**")
         st.caption(
@@ -180,12 +198,23 @@ st.caption(
 )
 
 if provider == "none":
-    st.error(
-        "No LLM API key configured. Set `GROQ_API_KEY` (or `DEEPSEEK_API_KEY`) in "
-        "Streamlit Cloud Secrets or your local `.env` file.",
-        title="API key required",
-        icon=":material/error:",
-    )
+    err = secrets_error()
+    if err:
+        st.error(
+            f"Could not parse Streamlit Secrets (`secrets.toml`): `{err}`\n\n"
+            'Make sure the value is wrapped in quotes in **App Settings → Secrets**:\n'
+            '```toml\nGROQ_API_KEY = "gsk_your_key_here"\n```',
+            title="Secrets format error",
+            icon=":material/error:",
+        )
+    else:
+        st.error(
+            "No LLM API key configured. Set `GROQ_API_KEY` (or `DEEPSEEK_API_KEY`) in "
+            'Streamlit Cloud **App Settings → Secrets** using quotes (`GROQ_API_KEY = "gsk_..."`), '
+            "or paste it in the sidebar for this session.",
+            title="API key required",
+            icon=":material/error:",
+        )
 
 # ------------------------------------------------------------------ Chat history
 for msg in messages:
